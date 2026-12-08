@@ -33,8 +33,8 @@ final class Engine: ObservableObject {
     @Published var live = ""
 
     private var recorder: Recorder?
-    private var finals: [Piece] = [], drafts: [Piece] = []
-    private var cutAt = 0, windowAt = 0
+    private var pieces: [Piece] = []
+    private var cutAt = 0
     private var encode = 0.0, decode = 0.0
     private var chain: Task<Void, Never>?
     private var stopTimer: Task<Void, Never>?
@@ -103,10 +103,8 @@ final class Engine: ObservableObject {
         guard state == .ready else { return }
         error = nil
         live = ""
-        finals = []
-        drafts = []
+        pieces = []
         cutAt = 0
-        windowAt = 0
         encode = 0
         decode = 0
         chain = nil
@@ -120,7 +118,7 @@ final class Engine: ObservableObject {
                     try? await Task.sleep(nanoseconds: 250_000_000)
                     guard !Task.isCancelled, state == .recording else { return }
                     if recorder.count >= Speech.rate * Self.maxSeconds { stop(); return }
-                    if let length = Speech.cut(recorder.read(cutAt, .max)) { cut(at: cutAt + length) }
+                    if let cut = Speech.cut(recorder.read(cutAt, .max)) { send(to: cutAt + cut) }
                 }
             }
         } catch {
@@ -129,27 +127,17 @@ final class Engine: ObservableObject {
         }
     }
 
-    /// Ends the current live piece and, when long enough, the window it belongs to.
-    private func cut(at end: Int) {
-        transcribe(from: cutAt, to: end, final: false)
-        cutAt = end
-        if end - windowAt >= Speech.rate * Speech.window {
-            transcribe(from: windowAt, to: end, final: true)
-            windowAt = end
-        }
-    }
-
-    /// Transcribes a stretch together with the 2 s before it, after the work already waiting.
-    private func transcribe(from start: Int, to end: Int, final: Bool) {
+    /// Transcribes the sound from the last cut to `end`, together with 2 s before it, after the pieces already waiting.
+    private func send(to end: Int) {
         guard let recorder, let model else { return }
-        let from = max(0, start - Speech.rate * Speech.overlap)
+        let from = max(0, cutAt - Speech.rate * Speech.overlap)
         let pcm = recorder.read(from, end)
         let rate = Double(Speech.rate)
-        let empty = Piece(start: Double(start) / rate, end: Double(end) / rate, audioStart: Double(from) / rate, text: "")
+        let empty = Piece(start: Double(cutAt) / rate, end: Double(end) / rate, audioStart: Double(from) / rate, text: "")
+        cutAt = end
         let before = chain
         chain = Task {
             await before?.value
-            if !final && state != .recording { return }   // the final pass covers it
             var piece = empty
             do {
                 let result = try await Task.detached(priority: .userInitiated) { () -> (String, Double, Double) in
@@ -162,26 +150,14 @@ final class Engine: ObservableObject {
                 piece.text = result.0
                 encode += result.1
                 decode += result.2
+                if !pieces.isEmpty { Speech.join(&pieces[pieces.count - 1], &piece) }
             } catch {
+                piece.text = "[napaka]"
                 self.error = "\(error)"
-                // Keep the live text of this stretch instead of losing it.
-                if final { piece.text = text(drafts.filter { $0.start >= piece.start && $0.end <= piece.end }) }
-                if piece.text.isEmpty { piece.text = "[napaka]" }
             }
-            if final {
-                if !finals.isEmpty { Speech.join(&finals[finals.count - 1], &piece) }
-                finals.append(piece)
-            } else {
-                if !drafts.isEmpty { Speech.join(&drafts[drafts.count - 1], &piece) }
-                drafts.append(piece)
-            }
-            let done = finals.last?.end ?? 0
-            live = Numbers.dimensions(text(finals + drafts.filter { $0.start >= done }))
+            pieces.append(piece)
+            live = Numbers.dimensions(pieces.map(\.text).filter { !$0.isEmpty }.joined(separator: " "))
         }
-    }
-
-    private func text(_ pieces: [Piece]) -> String {
-        pieces.map(\.text).filter { !$0.isEmpty }.joined(separator: " ")
     }
 
     func stop() {
@@ -191,7 +167,7 @@ final class Engine: ObservableObject {
         recorder.stop()
         state = .working
         let count = recorder.count
-        if Double(count - windowAt) > Double(Speech.rate) * 0.3 { transcribe(from: windowAt, to: count, final: true) }
+        if Double(count - cutAt) > Double(Speech.rate) * 0.3 { send(to: count) }
         Task {
             await chain?.value
             results.insert(Measurement(text: live, audio: Double(count) / Double(Speech.rate),

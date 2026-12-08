@@ -11,8 +11,6 @@ struct Piece {
 enum Speech {
     static let rate = 16_000
     static let target = 10, minimum = 7, maximum = 12, overlap = 2   // seconds
-    /// Pieces are written again together once they reach this length (at most 30 s): fewer wrong words.
-    static let window = 18
 
     // MARK: Level
 
@@ -30,10 +28,9 @@ enum Speech {
         return (frames[Int(last * 0.98)], frames[Int(last * 0.2)])
     }
 
-    /// Looser than the app for very quiet speech: the recording here is not rounded to 16 bits.
     static func hasSpeech(_ x: [Float]) -> Bool {
         let (loudest, floor) = level(x)
-        return loudest >= 0.01 || (loudest >= 0.0003 && loudest >= floor * 3)
+        return loudest >= 0.01 || (loudest >= 0.0015 && loudest >= floor * 3)
     }
 
     static func normalize(_ x: [Float]) -> [Float] {
