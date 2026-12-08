@@ -107,8 +107,22 @@ enum Speech {
             (long, ri, gi) = e
         }
         if let o = (0..<long).first(where: { r.startsWord(ri + $0) && g.startsWord(gi + $0) }) { ri += o; gi += o }
-        prev.text = p.prefix(p.count - k + r.word[ri]).joined(separator: " ")
+        let keep = p.count - k + r.word[ri]
+        guard repeats(Letters(p.dropFirst(keep)).s, Letters(z.dropFirst(g.word[gi])).s) else { return }
+        prev.text = p.prefix(keep).joined(separator: " ")
         next.text = z.dropFirst(g.word[gi]).joined(separator: " ")
+    }
+
+    /// Whether `b` starts with about the same letters as `a` (at most 40 % different). Only then may `a` be
+    /// deleted: "celotno revizijo" + "celo ceno" share four letters, but are not the same words.
+    private static func repeats(_ a: [Character], _ b: [Character]) -> Bool {
+        var row = Array(0...min(b.count, a.count * 2))
+        for (i, c) in a.enumerated() {
+            var next = [i + 1]
+            for j in row.indices.dropFirst() { next.append(min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (c == b[j - 1] ? 0 : 1))) }
+            row = next
+        }
+        return row.min()! * 5 <= a.count * 2
     }
 
     private static func match(_ pattern: String, _ s: String) -> NSTextCheckingResult? {
