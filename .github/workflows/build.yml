@@ -8,13 +8,13 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - name: Test cutting, joining and dimensions
-        run: swiftc -O App/Speech.swift App/Numbers.swift Test/main.swift -o t && ./t
+      - name: Test cutting and joining
+        run: swiftc -O App/Speech.swift Test/main.swift -o t && ./t
       - name: Get transcribe.cpp
         run: |
-          git clone -q --depth 1 --branch v0.6.0 https://github.com/handy-computer/transcribe.cpp vendor/transcribe.cpp
-          curl -fsSL -o x.zip https://github.com/handy-computer/transcribe.cpp/releases/download/v0.6.0/TranscribeCpp.xcframework.zip
-          echo "f28118bb9223a5165319fff039af5ba0c8d645b55840ea9644c7d9ca88363ccd  x.zip" | shasum -a 256 -c
+          git clone -q --depth 1 --branch v0.4.1 https://github.com/handy-computer/transcribe.cpp vendor/transcribe.cpp
+          curl -fsSL -o x.zip https://github.com/handy-computer/transcribe.cpp/releases/download/v0.4.1/TranscribeCpp.xcframework.zip
+          echo "fb5646e564036a6c49659e3efcf72eb567af20da31b8569045c9a08181d35126  x.zip" | shasum -a 256 -c
           mkdir -p vendor/transcribe.cpp/bindings/swift/build-apple
           unzip -q x.zip -d vendor/transcribe.cpp/bindings/swift/build-apple
           ls vendor/transcribe.cpp/bindings/swift/build-apple

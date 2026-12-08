@@ -5,18 +5,6 @@ func check(_ got: String, _ want: String) {
     if got != want { failed += 1; print("FAIL\n  got  \(got)\n  want \(want)") }
 }
 
-for (said, want) in [
-    ("Štiri krat štiri.", "4x4."), ("štirikrat štiri", "4x4"), ("4 krat 4", "4x4"), ("4-krat 4", "4x4"), ("4 x 4", "4x4"),
-    ("Soba je pet krat šest krat tri metre.", "Soba je 5x6x3 metre."),
-    ("plošča sto dvajset krat šestdeset centimetrov", "plošča 120x60 centimetrov"),
-    ("petindvajset krat tisoč dvesto", "25x1200"), ("dva cela pet krat tri", "2,5x3"), ("dva in pol krat tri", "2,5x3"),
-    ("štiri metre krat pet metrov", "4 metre x 5 metrov"), ("Štiri. Krat štiri", "4x4"), ("pet sto krat dvesto", "500x200"),
-    ("trikrat štiri in dvakrat pet", "3x4 in 2x5"), ("2,5 krat 3,20", "2,5x3,20"),
-    // Ordinary speech stays as it is.
-    ("Poklical sem ga že trikrat, enkrat se je oglasila žena.", "Poklical sem ga že trikrat, enkrat se je oglasila žena."),
-    ("Dva soseda in štiri okna, še enkrat.", "Dva soseda in štiri okna, še enkrat."), ("tri štirikrat", "tri štirikrat"), ("", ""),
-] { check(Numbers.dimensions(said), want) }
-
 func join(_ a: String, _ b: String) -> String {
     var p = Piece(start: 0, end: 10, audioStart: 0, text: a), n = Piece(start: 10, end: 20, audioStart: 8, text: b)
     Speech.join(&p, &n)

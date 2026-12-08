@@ -61,7 +61,7 @@ final class Engine: ObservableObject {
         #if DEBUG
         if demo {
             status = "Pripravljeno"
-            live = "Danes merimo sobo, ki je velika 4x4 metre."
+            live = "Danes merimo sobo, ki je velika štiri krat štiri metre."
             state = .recording
             return
         }
@@ -179,7 +179,7 @@ final class Engine: ObservableObject {
                 self.error = "\(error)"
             }
             pieces.append(piece)
-            live = Numbers.dimensions(pieces.map(\.text).filter { !$0.isEmpty }.joined(separator: " "))
+            live = pieces.map(\.text).filter { !$0.isEmpty }.joined(separator: " ")
         }
     }
 
