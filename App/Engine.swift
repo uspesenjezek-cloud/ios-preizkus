@@ -39,10 +39,33 @@ final class Engine: ObservableObject {
     private var chain: Task<Void, Never>?
     private var stopTimer: Task<Void, Never>?
 
+    var loudness: Double {
+        #if DEBUG
+        if demo {
+            let t = Date.now.timeIntervalSinceReferenceDate
+            return 0.02 * pow(abs(sin(t * 5) * sin(t * 1.3)), 2)
+        }
+        #endif
+        return recorder?.loudness ?? 0
+    }
+
+    #if DEBUG
+    /// Shows the recording screen in the simulator, without a microphone or the engine.
+    private let demo = ProcessInfo.processInfo.arguments.contains("-demo")
+    #endif
+
     // MARK: Model
 
     func load() async {
         guard model == nil else { return }
+        #if DEBUG
+        if demo {
+            status = "Pripravljeno"
+            live = "Danes merimo sobo, ki je velika 4x4 metre."
+            state = .recording
+            return
+        }
+        #endif
         state = .loading
         status = "Nalagam motor …"
         guard let path = Self.findModel() else {

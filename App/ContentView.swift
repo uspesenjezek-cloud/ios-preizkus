@@ -25,6 +25,11 @@ struct ContentView: View {
                         Button("Preveri znova") { Task { await engine.load() } }
                     }
 
+                    if engine.state == .recording {
+                        Waveform { engine.loudness }
+                            .transition(.opacity.combined(with: .scale(scale: 0.6, anchor: .center)))
+                    }
+
                     Button { engine.toggle() } label: {
                         Text(label).font(.title3.weight(.semibold))
                             .frame(maxWidth: .infinity, minHeight: 56)
@@ -40,7 +45,9 @@ struct ContentView: View {
                         Text(error).foregroundStyle(.red).textSelection(.enabled)
                     }
 
-                    if !engine.live.isEmpty { Text(engine.live).textSelection(.enabled) }
+                    if !engine.live.isEmpty {
+                        Text(engine.live).font(.title3).textSelection(.enabled).contentTransition(.opacity)
+                    }
 
                     ForEach(engine.results) { result in
                         VStack(alignment: .leading, spacing: 6) {
@@ -54,6 +61,8 @@ struct ContentView: View {
                     }
                 }
                 .padding()
+                .animation(.easeInOut(duration: 0.35), value: engine.state)
+                .animation(.easeOut(duration: 0.4), value: engine.live)
             }
             .navigationTitle("Govor preizkus")
         }

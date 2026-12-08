@@ -39,8 +39,8 @@ jobs:
           ID=$(xcrun simctl list devices available | grep -m1 -E 'iPhone 1[5-7]' | grep -oE '[0-9A-F-]{36}')
           xcrun simctl boot $ID && xcrun simctl bootstatus $ID -b >/dev/null
           xcrun simctl install $ID ds/Build/Products/Debug-iphonesimulator/Preizkus.app
-          xcrun simctl launch $ID si.preizkus.govor
-          sleep 8
+          xcrun simctl launch $ID si.preizkus.govor -demo
+          sleep 10
           xcrun simctl io $ID screenshot sim.png
           xcrun simctl spawn $ID launchctl list | grep si.preizkus.govor
       - uses: actions/upload-artifact@v4

@@ -6,6 +6,7 @@ final class Recorder {
     private let lock = NSLock()
     private var samples: [Float] = []
     private var converter: AVAudioConverter?
+    private var rms = 0.0
     private let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16_000, channels: 1, interleaved: false)!
 
     func start() throws {
@@ -31,6 +32,8 @@ final class Recorder {
         try? AVAudioSession.sharedInstance().setActive(false)
     }
 
+    var loudness: Double { lock.withLock { rms } }
+
     var count: Int { lock.withLock { samples.count } }
 
     func read(_ from: Int, _ to: Int) -> [Float] {
@@ -52,6 +55,11 @@ final class Recorder {
             return buffer
         }
         guard failure == nil, let data = out.floatChannelData, out.frameLength > 0 else { return }
-        lock.withLock { samples.append(contentsOf: UnsafeBufferPointer(start: data[0], count: Int(out.frameLength))) }
+        let new = UnsafeBufferPointer(start: data[0], count: Int(out.frameLength))
+        let energy = new.reduce(0.0) { $0 + Double($1) * Double($1) }
+        lock.withLock {
+            samples.append(contentsOf: new)
+            rms = (energy / Double(new.count)).squareRoot()
+        }
     }
 }
