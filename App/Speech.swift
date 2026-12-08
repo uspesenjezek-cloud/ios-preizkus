@@ -108,28 +108,21 @@ enum Speech {
         }
         if let o = (0..<long).first(where: { r.startsWord(ri + $0) && g.startsWord(gi + $0) }) { ri += o; gi += o }
         let keep = p.count - k + r.word[ri]
-        guard repeated(Array(p.dropFirst(keep)), in: Array(z.dropFirst(g.word[gi]))) else { return }
+        guard repeats(Letters(p.dropFirst(keep)).s, Letters(z.dropFirst(g.word[gi])).s) else { return }
         prev.text = p.prefix(keep).joined(separator: " ")
         next.text = z.dropFirst(g.word[gi]).joined(separator: " ")
     }
 
-    /// Whether `b` holds about the same letters as `a` (at most 40 % different), at its start or anywhere.
-    private static func holds(_ b: ArraySlice<Character>, _ a: [Character], anywhere: Bool) -> Bool {
-        let b = Array(b)
-        var row = anywhere ? [Int](repeating: 0, count: b.count + 1) : Array(0...b.count)
+    /// Whether `b` starts with about the same letters as `a` (at most 40 % different). Only then may `a` be
+    /// deleted: "celotno revizijo" + "celo ceno" share four letters, but are not the same words.
+    private static func repeats(_ a: [Character], _ b: [Character]) -> Bool {
+        var row = Array(0...min(b.count, a.count * 2))
         for (i, c) in a.enumerated() {
             var next = [i + 1]
             for j in row.indices.dropFirst() { next.append(min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (c == b[j - 1] ? 0 : 1))) }
             row = next
         }
         return row.min()! * 5 <= a.count * 2
-    }
-
-    /// Words may be deleted only when the next piece repeats them, together and each one:
-    /// "celotno revizijo" + "celotno ceno" are not the same words.
-    private static func repeated(_ deleted: [String], in next: [String]) -> Bool {
-        let a = Letters(deleted).s, b = Letters(next).s.prefix(a.count * 2)
-        return holds(b, a, anywhere: false) && deleted.allSatisfy { holds(b, Letters([$0]).s, anywhere: true) }
     }
 
     private static func match(_ pattern: String, _ s: String) -> NSTextCheckingResult? {
