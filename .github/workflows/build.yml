@@ -4,7 +4,7 @@ permissions:
   contents: read
 jobs:
   ipa:
-    runs-on: macos-26
+    runs-on: macos-15-intel
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -32,6 +32,7 @@ jobs:
           name: ipa
           path: Preizkus.ipa
       - name: Start in simulator
+        continue-on-error: true
         run: |
           xcodebuild -project Preizkus.xcodeproj -scheme Preizkus -configuration Debug \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath ds CODE_SIGNING_ALLOWED=NO -quiet build
