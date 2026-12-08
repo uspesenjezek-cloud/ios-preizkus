@@ -22,7 +22,7 @@ struct TestError: LocalizedError {
 final class Engine: ObservableObject {
     enum State: Equatable { case loading, noModel, ready, recording, working, failed }
 
-    static let maxSeconds = 30.0
+    static let maxSeconds = 600
 
     @Published var state: State = .loading
     @Published var status = "Nalagam motor …"
@@ -30,9 +30,14 @@ final class Engine: ObservableObject {
     @Published var results: [Measurement] = []
 
     private var model: Model?
-    private var recorder: AVAudioRecorder?
+    @Published var live = ""
+
+    private var recorder: Recorder?
+    private var pieces: [Piece] = []
+    private var cutAt = 0
+    private var encode = 0.0, decode = 0.0
+    private var chain: Task<Void, Never>?
     private var stopTimer: Task<Void, Never>?
-    private let file = FileManager.default.temporaryDirectory.appendingPathComponent("posnetek.wav")
 
     // MARK: Model
 
@@ -97,71 +102,81 @@ final class Engine: ObservableObject {
     private func start() {
         guard state == .ready else { return }
         error = nil
+        live = ""
+        pieces = []
+        cutAt = 0
+        encode = 0
+        decode = 0
+        chain = nil
         do {
-            let audio = AVAudioSession.sharedInstance()
-            try audio.setCategory(.record, mode: .default)
-            try audio.setActive(true)
-            let recorder = try AVAudioRecorder(url: file, settings: [
-                AVFormatIDKey: kAudioFormatLinearPCM,
-                AVSampleRateKey: 16_000,
-                AVNumberOfChannelsKey: 1,
-                AVLinearPCMBitDepthKey: 16,
-                AVLinearPCMIsFloatKey: false,
-                AVLinearPCMIsBigEndianKey: false,
-            ])
-            guard recorder.record() else { throw TestError("Snemanje se ni začelo.") }
+            let recorder = Recorder()
+            try recorder.start()
             self.recorder = recorder
             state = .recording
             stopTimer = Task {
-                try? await Task.sleep(nanoseconds: UInt64(Self.maxSeconds * 1_000_000_000))
-                if !Task.isCancelled, state == .recording { stop() }
+                while !Task.isCancelled, state == .recording {
+                    try? await Task.sleep(nanoseconds: 250_000_000)
+                    guard !Task.isCancelled, state == .recording else { return }
+                    if recorder.count >= Speech.rate * Self.maxSeconds { stop(); return }
+                    if let cut = Speech.cut(recorder.read(cutAt, .max)) { send(to: cutAt + cut) }
+                }
             }
         } catch {
-            self.error = "\(error.localizedDescription)"
+            recorder = nil
+            self.error = error.localizedDescription
         }
     }
 
-    private func stop() {
-        guard state == .recording, let recorder, let model else { return }
+    /// Transcribes the sound from the last cut to `end`, together with 2 s before it, after the pieces already waiting.
+    private func send(to end: Int) {
+        guard let recorder, let model else { return }
+        let from = max(0, cutAt - Speech.rate * Speech.overlap)
+        let pcm = recorder.read(from, end)
+        let rate = Double(Speech.rate)
+        let empty = Piece(start: Double(cutAt) / rate, end: Double(end) / rate, audioStart: Double(from) / rate, text: "")
+        cutAt = end
+        let before = chain
+        chain = Task {
+            await before?.value
+            var piece = empty
+            do {
+                let result = try await Task.detached(priority: .userInitiated) { () -> (String, Double, Double) in
+                    guard Speech.hasSpeech(pcm) else { return ("", 0, 0) }
+                    let session = try model.session()
+                    let t = try session.run(Speech.normalize(pcm), options: RunOptions(language: "sl"))
+                    return (t.text.trimmingCharacters(in: .whitespacesAndNewlines),
+                            Double(t.timings.encodeMs) / 1000, Double(t.timings.decodeMs) / 1000)
+                }.value
+                piece.text = result.0
+                encode += result.1
+                decode += result.2
+                if !pieces.isEmpty { Speech.join(&pieces[pieces.count - 1], &piece) }
+            } catch {
+                piece.text = "[napaka]"
+                self.error = "\(error)"
+            }
+            pieces.append(piece)
+            live = Numbers.dimensions(pieces.map(\.text).filter { !$0.isEmpty }.joined(separator: " "))
+        }
+    }
+
+    func stop() {
+        guard state == .recording, let recorder else { return }
         let start = Date()
         stopTimer?.cancel()
         recorder.stop()
-        self.recorder = nil
         state = .working
-        let file = self.file
+        let count = recorder.count
+        if Double(count - cutAt) > Double(Speech.rate) * 0.3 { send(to: count) }
         Task {
-            do {
-                let result = try await Task.detached(priority: .userInitiated) {
-                    let pcm = try Self.read(file)
-                    let session = try model.session()
-                    let transcript = try session.run(pcm, options: RunOptions(language: "sl"))
-                    return Measurement(
-                        text: transcript.text.trimmingCharacters(in: .whitespacesAndNewlines),
-                        audio: Double(pcm.count) / 16_000,
-                        wait: Date().timeIntervalSince(start),
-                        encode: Double(transcript.timings.encodeMs) / 1000,
-                        decode: Double(transcript.timings.decodeMs) / 1000,
-                        memoryMB: Self.memoryMB())
-                }.value
-                results.insert(result, at: 0)
-            } catch {
-                self.error = "\(error)"
-            }
-            try? FileManager.default.removeItem(at: file)
+            await chain?.value
+            results.insert(Measurement(text: live, audio: Double(count) / Double(Speech.rate),
+                                       wait: Date().timeIntervalSince(start),
+                                       encode: encode, decode: decode, memoryMB: Self.memoryMB()), at: 0)
+            self.recorder = nil
+            live = ""
             state = .ready
         }
-    }
-
-    private nonisolated static func read(_ url: URL) throws -> [Float] {
-        let audio = try AVAudioFile(forReading: url, commonFormat: .pcmFormatFloat32, interleaved: false)
-        guard audio.length > 0, audio.processingFormat.sampleRate == 16_000,
-              let buffer = AVAudioPCMBuffer(pcmFormat: audio.processingFormat,
-                                            frameCapacity: AVAudioFrameCount(audio.length)) else {
-            throw TestError("Posnetek je prazen.")
-        }
-        try audio.read(into: buffer)
-        guard let data = buffer.floatChannelData else { throw TestError("Posnetek je prazen.") }
-        return Array(UnsafeBufferPointer(start: data[0], count: Int(buffer.frameLength)))
     }
 
     private nonisolated static func memoryMB() -> Double {

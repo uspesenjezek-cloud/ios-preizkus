@@ -1,3 +1,4 @@
+import AVFAudio
 import SwiftUI
 
 struct ContentView: View {
@@ -32,12 +33,14 @@ struct ContentView: View {
                     .tint(engine.state == .recording ? .red : .teal)
                     .disabled(!canPress)
 
-                    Text("Posnetek se sam ustavi po 30 sekundah.")
+                    Text("Besedilo se izpisuje sproti, približno vsakih 10 sekund.")
                         .font(.footnote).foregroundStyle(.secondary)
 
                     if let error = engine.error {
                         Text(error).foregroundStyle(.red).textSelection(.enabled)
                     }
+
+                    if !engine.live.isEmpty { Text(engine.live).textSelection(.enabled) }
 
                     ForEach(engine.results) { result in
                         VStack(alignment: .leading, spacing: 6) {
@@ -54,6 +57,8 @@ struct ContentView: View {
             }
             .navigationTitle("Govor preizkus")
         }
+        .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)
+            .receive(on: RunLoop.main)) { _ in engine.stop() }
         .task {
             UIApplication.shared.isIdleTimerDisabled = true
             await engine.load()

@@ -8,6 +8,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - name: Test cutting, joining and dimensions
+        run: swiftc -O App/Speech.swift App/Numbers.swift Test/main.swift -o t && ./t
       - name: Get transcribe.cpp
         run: |
           git clone -q --depth 1 --branch v0.6.0 https://github.com/handy-computer/transcribe.cpp vendor/transcribe.cpp
