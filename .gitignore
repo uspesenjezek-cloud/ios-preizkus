@@ -1,0 +1,6 @@
+*.gguf
+*.ipa
+*.wav
+*.xcodeproj
+vendor/
+App/Info.plist

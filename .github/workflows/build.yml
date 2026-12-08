@@ -1,0 +1,47 @@
+name: build
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  ipa:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get transcribe.cpp
+        run: |
+          git clone -q --depth 1 --branch v0.6.0 https://github.com/handy-computer/transcribe.cpp vendor/transcribe.cpp
+          curl -fsSL -o x.zip https://github.com/handy-computer/transcribe.cpp/releases/download/v0.6.0/TranscribeCpp.xcframework.zip
+          echo "f28118bb9223a5165319fff039af5ba0c8d645b55840ea9644c7d9ca88363ccd  x.zip" | shasum -a 256 -c
+          mkdir -p vendor/transcribe.cpp/bindings/swift/build-apple
+          unzip -q x.zip -d vendor/transcribe.cpp/bindings/swift/build-apple
+          ls vendor/transcribe.cpp/bindings/swift/build-apple
+      - name: Build for iPhone (unsigned)
+        run: |
+          which xcodegen || brew install xcodegen
+          xcodegen generate
+          xcodebuild -project Preizkus.xcodeproj -scheme Preizkus -configuration Release \
+            -destination generic/platform=iOS -derivedDataPath dd CODE_SIGNING_ALLOWED=NO -quiet build
+          mkdir Payload && cp -R dd/Build/Products/Release-iphoneos/Preizkus.app Payload/
+          find Payload -maxdepth 4 | head -40
+          zip -qry Preizkus.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ipa
+          path: Preizkus.ipa
+      - name: Start in simulator
+        run: |
+          xcodebuild -project Preizkus.xcodeproj -scheme Preizkus -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath ds CODE_SIGNING_ALLOWED=NO -quiet build
+          ID=$(xcrun simctl list devices available | grep -m1 -E 'iPhone 1[5-7]' | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl boot $ID && xcrun simctl bootstatus $ID -b >/dev/null
+          xcrun simctl install $ID ds/Build/Products/Debug-iphonesimulator/Preizkus.app
+          xcrun simctl launch $ID si.preizkus.govor
+          sleep 8
+          xcrun simctl io $ID screenshot sim.png
+          xcrun simctl spawn $ID launchctl list | grep si.preizkus.govor
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sim
+          path: sim.png
