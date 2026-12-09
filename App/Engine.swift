@@ -49,6 +49,9 @@ final class Engine: ObservableObject {
         return recorder?.loudness ?? 0
     }
 
+    /// Seconds recorded so far.
+    var seconds: Double { Double(recorder?.count ?? 0) / Double(Speech.rate) }
+
     #if DEBUG
     /// Shows the recording screen in the simulator, without a microphone or the engine.
     private let demo = ProcessInfo.processInfo.arguments.contains("-demo")

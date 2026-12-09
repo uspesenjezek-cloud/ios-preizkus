@@ -14,17 +14,18 @@ for c in try! JSONSerialization.jsonObject(with: Data(contentsOf: URL(fileURLWit
     check(join(c[0], c[1]), c[2])
 }
 
-// A pause at 8 s is found at 10 s; without a pause the piece waits, then ends by 12 s.
+// A pause at 25 s is found at 30 s; without a pause the piece waits, then ends by 36 s.
 func tone(_ seconds: Double, pause: ClosedRange<Double>? = nil) -> [Float] {
     (0..<Int(seconds * 16_000)).map { i in
         let t = Double(i) / 16_000
         return pause?.contains(t) == true ? 0 : Float(0.1 * sin(t * 2000))
     }
 }
-check(String(Speech.cut(tone(9.9, pause: 8...8.5)) == nil), "true")
-check(String((8 * 16_000...136_000).contains(Speech.cut(tone(10, pause: 8...8.5)) ?? 0)), "true")
-check(String(Speech.cut(tone(11)) == nil), "true")
-check(String((7 * 16_000...12 * 16_000).contains(Speech.cut(tone(12)) ?? 0)), "true")
+check(String(Speech.cut(tone(29.9, pause: 25...25.5)) == nil), "true")
+check(String((25 * 16_000...26 * 16_000).contains(Speech.cut(tone(30, pause: 25...25.5)) ?? 0)), "true")
+check(String(Speech.cut(tone(31)) == nil), "true")
+check(String((21 * 16_000...36 * 16_000).contains(Speech.cut(tone(36)) ?? 0)), "true")
+check(String(Speech.cut(tone(30, pause: 10...10.5)) == nil), "true")   // a pause before 21 s is not used
 check(String(Speech.hasSpeech([Float](repeating: 0, count: 16_000))), "false")
 check(String(abs(Speech.level(Speech.normalize(tone(1).map { $0 * 0.1 })).loudest - 0.15) < 0.01), "true")
 print(failed == 0 ? "OK" : "\(failed) failed")

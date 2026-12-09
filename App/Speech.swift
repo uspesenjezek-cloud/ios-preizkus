@@ -10,7 +10,7 @@ struct Piece {
 /// Audio preparation, cutting and joining. Same rules as the app's speech server and its live page.
 enum Speech {
     static let rate = 16_000
-    static let target = 10, minimum = 7, maximum = 12, overlap = 2   // seconds
+    static let target = 30, minimum = 21, maximum = 36, overlap = 2   // seconds; 30 s had the fewest errors (9. 12.)
 
     // MARK: Level
 
@@ -43,7 +43,7 @@ enum Speech {
     // MARK: Cutting
 
     /// Where to end the piece that starts at x[0], or nil to keep listening. Cuts in real silence
-    /// between 7 s and now; without silence at the quietest point once 12 s are reached.
+    /// between 21 s and now; without silence at the quietest point once 36 s are reached.
     static func cut(_ x: [Float]) -> Int? {
         guard x.count >= rate * target else { return nil }
         let frame = rate / 10, end = min(x.count, rate * maximum)

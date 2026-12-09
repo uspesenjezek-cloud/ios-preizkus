@@ -28,6 +28,12 @@ struct ContentView: View {
                     if engine.state == .recording {
                         Waveform { engine.loudness }
                             .transition(.opacity.combined(with: .scale(scale: 0.6, anchor: .center)))
+                        TimelineView(.periodic(from: .now, by: 0.5)) { _ in
+                            let s = Int(engine.seconds)
+                            Text(String(format: "%d:%02d", s / 60, s % 60))
+                                .font(.title.monospacedDigit().weight(.semibold))
+                                .frame(maxWidth: .infinity)
+                        }
                     }
 
                     Button { engine.toggle() } label: {
@@ -38,15 +44,15 @@ struct ContentView: View {
                     .tint(engine.state == .recording ? .red : .teal)
                     .disabled(!canPress)
 
-                    Text("Besedilo se izpisuje sproti, približno vsakih 10 sekund.")
+                    Text("Govorite poljubno dolgo. Besedilo se pokaže, ko pritisnete Ustavi.")
                         .font(.footnote).foregroundStyle(.secondary)
 
                     if let error = engine.error {
                         Text(error).foregroundStyle(.red).textSelection(.enabled)
                     }
 
-                    if !engine.live.isEmpty {
-                        Text(engine.live).font(.title3).textSelection(.enabled).contentTransition(.opacity)
+                    if engine.state == .working {
+                        ProgressView().frame(maxWidth: .infinity)
                     }
 
                     ForEach(engine.results) { result in
