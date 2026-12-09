@@ -1,7 +1,12 @@
 import Foundation
 
-/// Spoken dimensions become digits: "štiri krat štiri" -> "4x4".
+/// Spoken numbers become digits: "štiri krat štiri" -> "4x4", "pet ploščic" -> "5 ploščic".
 enum Numbers {
+    /// The setting: digits (recommended) or the engine's words as they came.
+    static func write(_ input: String, digits: Bool) -> String {
+        digits ? self.digits(dimensions(input)) : input
+    }
+
     private static let values: [String: Int] = {
         var v = ["nič": 0, "ena": 1, "en": 1, "eno": 1, "dva": 2, "dve": 2, "tri": 3, "štiri": 4, "pet": 5, "šest": 6,
                  "sedem": 7, "osem": 8, "devet": 9, "deset": 10, "enajst": 11, "dvanajst": 12, "trinajst": 13,
@@ -14,8 +19,18 @@ enum Numbers {
             v[tens] = n
             for (one, o) in ones { v[one + "in" + tens] = n + o }
         }
+        // Case forms: "dveh vratih", "treh oknih", "s petimi delavci", "ob osmih".
+        for (w, n) in ["dveh": 2, "dvema": 2, "trije": 3, "treh": 3, "trem": 3, "tremi": 3, "štirje": 4, "štirih": 4,
+                       "štirim": 4, "štirimi": 4, "sedmih": 7, "sedmim": 7, "sedmimi": 7, "osmih": 8, "osmim": 8, "osmimi": 8] {
+            v[w] = n
+        }
+        for (w, n) in v where (5...99).contains(n) && w != "sedem" && w != "osem" && !w.hasSuffix("ih") && !w.hasSuffix("im") {
+            for end in ["ih", "im", "imi"] where v[w + end] == nil { v[w + end] = n }
+        }
         return v
     }()
+    /// Words after which "en"/"nič" become digits: "en meter" -> "1 meter", but "en človek" stays.
+    private static let measure = try! NSRegularExpression(pattern: #"^(m|cm|mm|m2|m3|km|kg|g|l|t|%|€|eur|evr\p{L}*|meter|metr\p{L}*|centimet\p{L}*|milimet\p{L}*|kilomet\p{L}*|kilogram\p{L}*|liter|litr\p{L}*|ton\p{L}*|kos|kosa|kosov|procent\p{L}*|stopin\p{L}*|kvadrat\p{L}*|kubi\p{L}*)$"#)
     private static let comma: Set<String> = ["cela", "celi", "cele", "celih", "celo", "vejica"]
     private static let unit = try! NSRegularExpression(pattern: #"^(m|cm|mm|meter|metr\p{L}*|centimet\p{L}*|milimet\p{L}*|centi|mili)$"#)
     private static let token = try! NSRegularExpression(pattern: #"\p{L}+|\d+(?:[.,]\d+)*|[^\s]"#)
@@ -87,6 +102,28 @@ enum Numbers {
         }
         // A trailing "štirikrat" with no number after it stays a word, so the last number must be plain.
         return count > 1 && !n.times ? (written, n.next) : nil
+    }
+
+    /// Every other spoken number becomes digits; "trikrat", a lone "en" and "nič" stay words.
+    static func digits(_ input: String) -> String {
+        let text = input as NSString
+        let ranges = token.matches(in: input, range: NSRange(location: 0, length: text.length)).map(\.range)
+        let t = ranges.map { text.substring(with: $0) }, low = t.map { $0.lowercased() }
+        var out = "", copied = 0, i = 0
+        while i < t.count {
+            guard low[i].first?.isLetter == true, var n = number(low, i), !n.times else { i += 1; continue }
+            var written = n.text
+            let measured = n.next < t.count && measure.firstMatch(in: low[n.next], range: NSRange(location: 0, length: low[n.next].utf16.count)) != nil
+            if n.next == i + 1, written == "1" || written == "0", !measured { i += 1; continue }
+            if n.next + 1 < t.count || n.next + 1 == t.count, n.next < t.count, low[n.next] == "krat",
+               n.next + 1 == t.count || number(low, n.next + 1) == nil {
+                written += "-krat"; n = Number(text: written, next: n.next + 1, times: false)
+            }
+            out += text.substring(with: NSRange(location: copied, length: ranges[i].location - copied)) + written
+            copied = NSMaxRange(ranges[n.next - 1])
+            i = n.next
+        }
+        return out + text.substring(from: copied)
     }
 
     private static func isUnit(_ w: String) -> Bool {

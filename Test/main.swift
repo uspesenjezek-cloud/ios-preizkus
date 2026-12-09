@@ -26,6 +26,20 @@ for (said, want) in [
     ("Stokrat sem ti rekel.", "Stokrat sem ti rekel."), ("kolikokrat bom še prišel", "kolikokrat bom še prišel"), ("", ""),
 ] { check(Numbers.dimensions(said), want) }
 
+for (said, want) in [
+    ("Potrebujem pet ploščic in dve vreči lepila.", "Potrebujem 5 ploščic in 2 vreči lepila."),
+    ("Stane sto petdeset evrov.", "Stane 150 evrov."), ("tri tisoč dvesto evrov", "3200 evrov"),
+    ("dva cela pet metra", "2,5 metra"), ("dva in pol metra", "2,5 metra"), ("deset", "10"),
+    ("En človek je prišel.", "En človek je prišel."), ("ena ploščica", "ena ploščica"), ("en meter", "1 meter"),
+    ("Ni bilo nič.", "Ni bilo nič."), ("nič cela pet", "0,5"), ("Poklical sem ga trikrat.", "Poklical sem ga trikrat."),
+    ("pet krat sem bil tam", "5-krat sem bil tam"), ("pri dveh vratih in treh oknih", "pri 2 vratih in 3 oknih"),
+    ("s petimi delavci", "s 5 delavci"), ("štirje delavci", "4 delavci"), ("Pridem ob osmih.", "Pridem ob 8."),
+    ("v petindvajsetih minutah", "v 25 minutah"), ("Soba je štiri krat štiri metre.", "Soba je 4x4 metre."),
+    ("Imamo štiri okna in pet vrat.", "Imamo 4 okna in 5 vrat."), ("Že 4 dni.", "Že 4 dni."),
+    ("Pet tisoč petsto kosov.", "5500 kosov."), ("od takrat ni bilo nič", "od takrat ni bilo nič"),
+] { check(Numbers.write(said, digits: true), want) }
+check(Numbers.write("štiri krat štiri, pet ploščic", digits: false), "štiri krat štiri, pet ploščic")
+
 func join(_ a: String, _ b: String) -> String {
     var p = Piece(start: 0, end: 10, audioStart: 0, text: a), n = Piece(start: 10, end: 20, audioStart: 8, text: b)
     Speech.join(&p, &n)

@@ -3,6 +3,7 @@ import SwiftUI
 
 struct ContentView: View {
     @StateObject private var engine = Engine()
+    @AppStorage("stevilke") private var digits = true
 
     private var canPress: Bool { engine.state == .ready || engine.state == .recording }
 
@@ -47,6 +48,12 @@ struct ContentView: View {
                     Text("Govorite poljubno dolgo. Besedilo se pokaže, ko pritisnete Ustavi.")
                         .font(.footnote).foregroundStyle(.secondary)
 
+                    Picker("Številke", selection: $digits) {
+                        Text("Števke 4, 120x60").tag(true)
+                        Text("Besede").tag(false)
+                    }
+                    .pickerStyle(.segmented)
+
                     if let error = engine.error {
                         Text(error).foregroundStyle(.red).textSelection(.enabled)
                     }
@@ -58,7 +65,7 @@ struct ContentView: View {
                     ForEach(engine.results) { result in
                         VStack(alignment: .leading, spacing: 6) {
                             Text(String(format: "Čakanje %.2f s", result.wait)).font(.title2.weight(.bold))
-                            Text(result.text.isEmpty ? "(brez besedila)" : result.text).textSelection(.enabled)
+                            Text(result.text.isEmpty ? "(brez besedila)" : Numbers.write(result.text, digits: digits)).textSelection(.enabled)
                             Text(String(format: "Govor %.1f s · poslušanje %.2f s · pisanje %.2f s · %.0f MB",
                                         result.audio, result.encode, result.decode, result.memoryMB))
                                 .font(.footnote).foregroundStyle(.secondary)

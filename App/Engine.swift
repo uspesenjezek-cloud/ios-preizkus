@@ -182,7 +182,7 @@ final class Engine: ObservableObject {
                 self.error = "\(error)"
             }
             pieces.append(piece)
-            live = Numbers.dimensions(pieces.map(\.text).filter { !$0.isEmpty }.joined(separator: " "))
+            live = (pieces.map(\.text).filter { !$0.isEmpty }.joined(separator: " "))
         }
     }
 
